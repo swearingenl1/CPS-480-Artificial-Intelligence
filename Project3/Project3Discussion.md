@@ -1,225 +1,153 @@
-# Seoul Bike Sharing Demand — Predictive Modeling with PyTorch
+# Project 3 Discussion — Seoul Bike Sharing Demand
 
-**Name:** Lucas Swearingen
-**Course:** CPS 480 — Artificial Intelligence
+#### **Name:** Lucas Swearingen
 
-## Overview
+#### **Course:** CPS 480 — Artificial Intelligence
 
-This project uses the UCI Seoul Bike Sharing Demand dataset (hourly bike rentals
-in Seoul from December 2017 to November 2018, with weather and holiday data) to
-do two tasks in PyTorch:
+My best regression model was **Ridge Regression (λ = 0.01)**, with a validation MAE of 285.765 bikes/hour and an MSE of 143618.984. It essentially tied with the Linear Regression (MAE 286.022, MSE 143632.938). With about 5,900 training rows and only 42 attributes, the model was not over-fitting, so ridge regresssion had little to fix and larger penalties made it worse. My best classification model was the **linear SVM** trained with the torchmetrics hinge loss, reaching 91.02% accuracy and 88.82% precision, just ahead of Logistic Regression (90.87% accuracy, 89.14% precision). Both beat the 50.55% majority-class baseline. The most useful predictors were **hour of day**, **temperature**, **humidity**, **season**, and **rainfall**. One-hot encoding the hour let the models learn the morning and evening commute peaks (6 PM adds about 161 bikes/hour, 8 AM about 103), while the 3–5 AM hours, winter, and rainfall were the strongest signals for low demand. One difficulty I encountered was the torchmetrics hinge loss itself because the public `BinaryHingeLoss` passes raw scores through a sigmoid, so the loss never reaches zero and the model does not learn a true SVM margin. I confirmed this with Claude and then trained with torchmetrics' internal hinge computation on the raw scores instead.
 
-1. **Regression:** predict the number of bikes rented in an hour, using Linear
-   Regression and Ridge Regression.
-2. **Classification:** predict whether demand is **high** (above the median
-   hourly count) or **low**, using Logistic Regression and a linear SVM trained
-   with the torchmetrics hinge loss.
+If I had more time, I would address the main weakness of a linear model on this data, since it predicts negative rentals for quiet night hours and under-predicts the busiest hours by 1,000+ bikes. This happens because demand depends on combinations of attributes, for example, the 6 PM peak is much larger on a warm summer weekday than on a winter holiday. I would try adding interaction terms such as hour × season, and training a small neural network like the practice's `RegressionNet` and `MLPClassifier`. I believe the model would generalize moderately well to future demand. When I retrained on December–September data and tested on the unseen October–November period, ridge R² held at 0.667 and the SVM still reached 89.0% accuracy, since the patterns it learned (commute peaks, cold and rain lowering demand) are stable. However, recall dropped to about 86–88%, and the model under-predicted most of October by roughly 4,000–6,000 bikes per day, because the training data contained only one autumn month. With only one year of data, the model also cannot capture longer-term trends such as the system adding stations or changes in commuting habits, so it would need to be retrained regularly.
 
-Each of the four models is a single `nn.Linear` layer. They differ only in the
-loss function and whether the weights are regularized. All code is in
-`Project3.ipynb`.
+---
 
-## Data and Preprocessing
+## Results
+
+All final results are on the **validation** set, which was not used for any
+decisions. Hyperparameters were compared on the **test** set (70 / 15 / 15
+train / test / validation split, as in the class practice).
+
+### Data
 
 ![Target distribution and mean rentals by hour](figures/01_target_eda.png)
 
 ![Correlation of numeric attributes](figures/02_correlation.png)
 
-The raw data has 8,760 rows (one per hour for a full year) and 14 columns. The
-target is heavily right-skewed: the median is about 500 bikes per hour, but the
-maximum is 3,556. Of the numeric attributes, temperature has the strongest
-correlation with rentals (0.56), followed by hour (0.43) and dew point (0.40).
-Humidity, snowfall and rainfall are negatively correlated with rentals.
+### Regression
 
-- **Removed non-functioning days.** On the 295 hours when the system was shut
-  down, the count is always 0. Those zeros come from the outage, not from low
-  demand, so I dropped these rows. That leaves **8,465** rows.
-- **Hour is one-hot encoded.** Demand has two commute peaks (around 8 AM and
-  6 PM). A single linear weight on `hour` can't fit that shape, but 23 hour
-  dummy variables can. Season and day of week are also one-hot encoded.
-  Holiday and weekend are 0/1 flags. This gives **42** features in total.
-- **70 / 15 / 15 split** into train / validation / test (5,925 / 1,270 / 1,270
-  rows, random, seed 42). I used the validation set only to choose λ. The test
-  set is used only for the final numbers.
-- **Standardization** uses the training-set mean and standard deviation only,
-  so no information leaks from the validation or test sets. Because all
-  features are on the same scale, the weight sizes can be compared directly
-  (see Feature Importance).
-- **Classification label:** 1 if the count is above the training median of
-  **548** bikes per hour, otherwise 0. The training set is 50.0% high and
-  50.0% low.
+**Table 1.** Linear Regression learning-rate search (test set)
 
-## Models
-
-| Model | Loss | Regularization | Optimizer | LR | Epochs | Batch |
-|---|---|---|---|---|---|---|
-| Linear Regression | MSE | none | Adam | 0.01 | 200 | 256 |
-| Ridge Regression | MSE + λ‖w‖² | λ = 0.01 (from {0.001, 0.01, 0.1, 1}) | Adam | 0.01 | 200 | 256 |
-| Logistic Regression | BCEWithLogits | none | Adam | 0.01 | 200 | 256 |
-| Linear SVM | torchmetrics hinge + λ‖w‖² | λ = 0.0001 (from {0.0001, 0.001, 0.01}) | Adam | 0.01 | 200 | 256 |
-
-The regression target was standardized during training, and predictions were
-converted back to bikes per hour before computing MAE and MSE.
-
-**Note on the hinge loss.** torchmetrics' public `BinaryHingeLoss` applies a
-sigmoid to any score outside [0, 1]. This makes sense for an evaluation
-metric, but it means the loss never reaches zero and the model no longer
-learns a margin the way an SVM should. To get true SVM training, I called
-torchmetrics' internal hinge functions (`_binary_hinge_loss_update` and
-`_hinge_loss_compute`) on the raw scores. This is the same torchmetrics code
-without the sigmoid step. As a check, for the scores [5, −5, 0.5] with labels
-[1, 0, 1], the correct hinge loss is (0 + 0 + 0.5) / 3 = **0.167**. The raw-score
-version returns exactly that, while the public `BinaryHingeLoss` returns
-**0.464**.
-
-### Choosing λ (validation set)
-
-| Ridge λ | MAE | MSE | R² |
-|---|---|---|---|
-| 0.001 | 276.9 | 130,555 | 0.674 |
-| **0.01** | **276.4** | **130,463** | **0.674** |
-| 0.1 | 274.2 | 131,699 | 0.671 |
-| 1.0 | 310.9 | 174,014 | 0.566 |
-
-| SVM λ | Accuracy | Precision | Recall | F1 |
+| Learning rate | MAE | MSE | RMSE | R² |
 |---|---|---|---|---|
-| **0.0001** | **0.9315** | **0.9239** | **0.9345** | **0.9292** |
-| 0.001 | 0.9291 | 0.9222 | 0.9313 | 0.9267 |
-| 0.01 | 0.9260 | 0.9071 | 0.9427 | 0.9246 |
+| **0.03** | **275.9** | **135,667** | **368.3** | **0.661** |
+| 0.001 | 274.9 | 135,701 | 368.4 | 0.661 |
+| 0.01 | 275.9 | 135,720 | 368.4 | 0.661 |
 
-For both models, the smallest penalties work best, and a large penalty (λ = 1
-for ridge) clearly hurts. With 5,925 training rows and only 42 features, the
-model is not over-fitting much, so there is little for regularization to fix.
+**Table 2.** Ridge Regression λ and learning-rate search (test set)
 
-## Regression Results
+| λ | Learning rate | MAE | MSE | RMSE | R² |
+|---|---|---|---|---|---|
+| **0.01** | **0.03** | **275.4** | **135,619** | **368.3** | **0.662** |
+| 0.01 | 0.01 | 275.4 | 135,637 | 368.3 | 0.662 |
+| 0.001 | 0.03 | 275.8 | 135,666 | 368.3 | 0.661 |
+| 0.01 | 0.001 | 274.6 | 135,675 | 368.3 | 0.661 |
+| 0.001 | 0.001 | 274.9 | 135,695 | 368.4 | 0.661 |
+| 0.001 | 0.01 | 275.9 | 135,706 | 368.4 | 0.661 |
+| 0.1 | 0.01 | 274.9 | 137,218 | 370.4 | 0.658 |
+| 0.1 | 0.03 | 274.9 | 137,218 | 370.4 | 0.658 |
+| 0.1 | 0.001 | 274.8 | 137,333 | 370.6 | 0.657 |
+| 1.0 | 0.01 | 315.8 | 178,233 | 422.2 | 0.555 |
+| 1.0 | 0.03 | 315.8 | 178,233 | 422.2 | 0.555 |
+| 1.0 | 0.001 | 315.8 | 178,236 | 422.2 | 0.555 |
 
-Test set, in bikes per hour:
+**Table 3.** Final regression results (validation set, bikes per hour)
 
 | Model | MAE | MSE | RMSE | R² |
 |---|---|---|---|---|
-| Baseline (predict train mean) | 512.4 | 401,419 | 633.6 | 0.000 |
-| Linear Regression | 292.5 | 148,449 | 385.3 | 0.630 |
-| **Ridge Regression (λ = 0.01)** | **291.5** | **147,821** | **384.5** | **0.632** |
+| Baseline (predict train mean) | 529.9 | 426,866 | 653.3 | 0.000 |
+| Linear Regression (lr = 0.03) | 286.0 | 143,633 | 379.0 | 0.663 |
+| **Ridge Regression (λ = 0.01, lr = 0.03)** | **285.8** | **143,617** | **379.0** | **0.664** |
 
-![Regression loss curves](figures/03_regression_loss.png)
+![Regression training loss](figures/03_regression_loss.png)
 
-Both models converge within about 5 epochs, and validation loss stays flat
-after that, so 200 epochs is more than enough. Validation loss sits slightly
-below training loss, which is just random variation between the splits, not a
-sign of a problem.
+![Predicted vs. actual, validation set](figures/04_regression_pred_vs_actual.png)
 
-![Predicted vs. actual](figures/04_regression_pred_vs_actual.png)
+### Classification
 
-The predicted-vs-actual plots show the main weakness of a linear model on this
-data. For very quiet hours it often predicts negative rentals (as low as about
-−500), and for the busiest hours (2,500+ bikes) it under-predicts by
-1,000 or more. The points form a curve, not a straight line, which shows the
-real relationship is not linear.
+High demand = hourly count above the training median of 550 bikes.
 
-## Classification Results
+**Table 4.** Logistic Regression learning-rate search (test set)
 
-Test set:
+| Learning rate | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| **0.03** | **0.9189** | **0.8969** | **0.9418** | **0.9188** |
+| 0.01 | 0.9173 | 0.8954 | 0.9402 | 0.9173 |
+| 0.001 | 0.9102 | 0.8939 | 0.9257 | 0.9095 |
+
+**Table 5.** SVM λ and learning-rate search (test set)
+
+| λ | Learning rate | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|---|
+| **0.0001** | **0.03** | **0.9134** | **0.8885** | **0.9402** | **0.9137** |
+| 0.0001 | 0.01 | 0.9102 | 0.8843 | 0.9386 | 0.9107 |
+| 0.0001 | 0.001 | 0.9047 | 0.8854 | 0.9241 | 0.9043 |
+| 0.001 | 0.001 | 0.9047 | 0.8854 | 0.9241 | 0.9043 |
+| 0.001 | 0.01 | 0.9047 | 0.8750 | 0.9386 | 0.9057 |
+| 0.001 | 0.03 | 0.9047 | 0.8750 | 0.9386 | 0.9057 |
+| 0.01 | 0.001 | 0.9031 | 0.8815 | 0.9257 | 0.9031 |
+| 0.01 | 0.01 | 0.8921 | 0.8534 | 0.9402 | 0.8947 |
+| 0.01 | 0.03 | 0.8921 | 0.8534 | 0.9402 | 0.8947 |
+
+**Table 6.** Final classification results (validation set; precision and recall
+are for the "high" class)
 
 | Model | Accuracy | Precision | Recall | F1 |
 |---|---|---|---|---|
-| Baseline (majority class) | 0.4961 | 0.0000 | 0.0000 | 0.0000 |
-| Logistic Regression | 0.9087 | 0.8982 | 0.9234 | 0.9106 |
-| **Linear SVM (λ = 0.0001)** | **0.9126** | **0.8989** | **0.9312** | **0.9148** |
+| Baseline (majority class) | 0.5055 | 0.0000 | 0.0000 | 0.0000 |
+| Logistic Regression (lr = 0.03) | 0.9087 | **0.8914** | 0.9283 | 0.9095 |
+| **SVM (λ = 0.0001, lr = 0.03)** | **0.9102** | 0.8882 | **0.9363** | **0.9116** |
 
-The baseline here predicts "low" for every hour (the training set is 50/50, and
-"low" is very slightly more common). That is why its precision is 0: it never
-predicts "high" at all.
+![Classification training loss](figures/05_classification_loss.png)
 
-![Classification loss curves](figures/05_classification_loss.png)
+![Confusion matrices, validation set](figures/06_confusion_matrices.png)
 
-![Confusion matrices](figures/06_confusion_matrices.png)
+### Feature importance
 
-## Feature Importance
+**Table 7.** Largest weights (attributes are normalized, so each weight is the
+effect of a +1 standard deviation change)
 
-Because every feature was standardized, each weight shows how much the
-prediction changes when that feature increases by one standard deviation.
-
-![Top 15 standardized weights](figures/07_feature_importance.png)
-
-| Ridge (bikes/hr per +1 std) | | Logistic (log-odds per +1 std) | |
+| Ridge attribute | Bikes/hour | Logistic attribute | Log-odds of high |
 |---|---|---|---|
-| humidity | −197.5 | hour_4 | −1.969 |
-| temperature | +179.8 | rainfall | −1.916 |
-| hour_18 | +165.5 | hour_5 | −1.910 |
-| season_Winter | −154.8 | season_Winter | −1.764 |
-| dew_point | +142.4 | humidity | −1.335 |
-| hour_8 | +103.0 | hour_3 | −1.185 |
-| hour_19 | +97.8 | dew_point | +1.175 |
-| hour_20 | +84.7 | temperature | +0.776 |
-| hour_21 | +82.8 | solar_radiation | +0.695 |
-| season_Spring | −72.9 | hour_18 | +0.667 |
+| temperature | +195.0 | rainfall | −3.242 |
+| humidity | −175.5 | hour_5 | −2.124 |
+| hour_18 | +161.0 | hour_4 | −2.112 |
+| season_Winter | −155.4 | season_Winter | −1.766 |
+| dew_point | +106.0 | humidity | −1.146 |
+| hour_8 | +103.1 | hour_3 | −1.062 |
+| hour_19 | +99.6 | dew_point | +1.042 |
+| hour_20 | +88.4 | temperature | +0.901 |
+| hour_21 | +87.9 | solar_radiation | +0.690 |
+| hour_4 | −75.4 | season_Spring | −0.619 |
+| hour_22 | +71.4 | hour_2 | −0.583 |
+| hour_5 | −71.0 | hour_18 | +0.551 |
+| season_Summer | −68.2 | hour_8 | +0.504 |
+| season_Spring | −67.5 | hour_6 | −0.460 |
+| rainfall | −66.9 | snowfall | −0.429 |
 
-## Generalization to Future Demand
+![Top 15 weights](figures/07_feature_importance.png)
 
-The random split lets the model train on some hours from the same days it is
-tested on, which makes the scores look better than a real forecast would be. To
-simulate forecasting, I retrained on December 2017 – September 2018 and tested
-on October – November 2018 (1,313 hours the model never saw), using the same λ
-values chosen above.
+### Generalization to future demand
 
-| Ridge | MAE | MSE | R² |
-|---|---|---|---|
-| Random split | 291.5 | 147,821 | 0.632 |
-| Future (Oct–Nov) | 229.7 | 106,394 | 0.662 |
+Models retrained on Dec 2017 – Sep 2018 (7,152 hours) with the same
+hyperparameters and tested on the unseen Oct – Nov 2018 (1,313 hours).
 
-| Classifier | Accuracy | Precision | Recall |
-|---|---|---|---|
-| Logistic — random split | 0.9087 | 0.8982 | 0.9234 |
-| Logistic — future (Oct–Nov) | 0.8873 | 0.9667 | 0.8714 |
-| SVM — random split | 0.9126 | 0.8989 | 0.9312 |
-| SVM — future (Oct–Nov) | 0.8949 | 0.9627 | 0.8864 |
+**Table 8.** Ridge Regression: random split vs. future months
+
+| | MAE | MSE | RMSE | R² |
+|---|---|---|---|---|
+| Random split (validation) | 285.8 | 143,617 | 379.0 | 0.664 |
+| Future (Oct–Nov) | 231.5 | 104,890 | 323.9 | 0.667 |
+
+**Table 9.** Classifiers: random split vs. future months
+
+| | Accuracy | Precision | Recall | F1 |
+|---|---|---|---|---|
+| Logistic: random split (validation) | 0.9087 | 0.8914 | 0.9283 | 0.9095 |
+| Logistic: future (Oct–Nov) | 0.8797 | 0.9721 | 0.8558 | 0.9102 |
+| SVM: random split (validation) | 0.9102 | 0.8882 | 0.9363 | 0.9116 |
+| SVM: future (Oct–Nov) | 0.8896 | 0.9669 | 0.8750 | 0.9187 |
 
 ![Daily forecast for Oct–Nov 2018](figures/08_future_forecast.png)
 
-## Discussion
+---
 
-My best regression model was **Ridge Regression (λ = 0.01)**, with a test MAE
-of 291.5 bikes/hour and an MSE of 147,821 (R² = 0.632). However, it was
-essentially tied with plain Linear Regression (MAE 292.5, MSE 148,449). With
-5,925 training rows and only 42 features, the unregularized model was not
-over-fitting, so ridge had little to fix, and larger penalties (λ = 1) made it
-worse. My best classification model was the **linear SVM** trained with the
-torchmetrics hinge loss: it reached 91.3% accuracy and 89.9% precision,
-slightly ahead of Logistic Regression (90.9% accuracy, 89.8% precision). Both
-far outperform the 49.6% majority-class baseline. The most useful predictors
-were **hour of day**, **temperature**, **humidity**, **season** and
-**rainfall**. The commute hours (8 AM and 6–9 PM) add 80–165 bikes/hour in the
-ridge model, the early-morning hours 3–5 AM are the strongest signal for low
-demand in the logistic model, and winter lowers demand by about 155
-bikes/hour. Rain and humidity lower demand, while warmth and sunshine raise it.
-
-One difficulty I ran into was the requirement to use the torchmetrics hinge
-loss. The public `BinaryHingeLoss` silently passes raw scores through a
-sigmoid, so the loss can never reach zero and the model would not learn a
-proper SVM margin. I had to verify this with a small hand-computed example and
-then call torchmetrics' internal hinge function on the raw scores instead. A
-second limitation shows up in the predicted-vs-actual plot. A linear model
-predicts negative rentals for quiet night hours and under-predicts busy hours
-by 1,000+ bikes, because demand depends on combinations of features (for
-example, the 6 PM peak is much larger on a warm summer weekday than on a winter
-holiday). With more time, I would try predicting log(count) so predictions
-cannot go negative, add interaction terms such as hour × season and
-hour × weekend, and try a small neural network (an MLP with a hidden layer)
-or tree-based models that can learn these non-linear patterns directly. I would
-also add recent-demand features, such as the count from the previous hour or
-the same hour the previous day.
-
-I think the model would generalize **moderately well** to future demand, with
-some caveats. When I retrained on December–September and tested on the unseen
-October–November period, ridge MAE was 229.7 (October–November is a quieter
-time of year, so the errors are smaller in bikes), R² stayed at 0.662, and the
-SVM still reached 89.5% accuracy. However, precision rose to about 96% while
-recall dropped to about 87–89%. In other words, the model predicted "high" less
-often than it should have, and the daily forecast plot shows it under-predicted
-early October by roughly 4,000–5,000 bikes per day. This makes sense: the
-training data contains only a single autumn month (September). It also missed
-several sudden one-day drops in demand. The patterns it learned (commute peaks,
-cold and rain lowering demand) are stable and should carry forward. But one
-year of data cannot capture longer-term trends such as the bike-share system
-growing, adding new stations, or changes in how people commute, so I would
-expect accuracy to drift over time unless the model is retrained regularly.
+**AI Disclosure:** I used Claude Code in VSCode while completing this project. It helped write and restructure the PyTorch code in `Project3.ipynb` to follow the class practice notebooks, identified the sigmoid behavior of the torchmetrics hinge loss, and helped create an outline for this discussion. I reviewed the code, ran the notebook, and checked the results. I answered the discussion questions and input the results myself. 
