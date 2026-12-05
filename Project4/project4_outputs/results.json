@@ -1,0 +1,240 @@
+{
+  "quick_run": false,
+  "best_lr": {
+    "MLP": 0.001,
+    "CNN": 0.001
+  },
+  "obj1_lr_search": [
+    {
+      "Model": "MLP",
+      "Learning rate": "0.01",
+      "Parameters": "242,762",
+      "CV accuracy (mean \u00b1 std)": "0.9597 \u00b1 0.0058",
+      "CV error %": 4.027,
+      "CV macro-F1": 0.9594,
+      "Train loss (last epoch)": 0.0882,
+      "Val loss": 0.1973,
+      "Sec / fold": 12.7
+    },
+    {
+      "Model": "MLP",
+      "Learning rate": "0.001",
+      "Parameters": "242,762",
+      "CV accuracy (mean \u00b1 std)": "0.9740 \u00b1 0.0030",
+      "CV error %": 2.6,
+      "CV macro-F1": 0.9738,
+      "Train loss (last epoch)": 0.0217,
+      "Val loss": 0.1071,
+      "Sec / fold": 11.8
+    },
+    {
+      "Model": "MLP",
+      "Learning rate": "0.0001",
+      "Parameters": "242,762",
+      "CV accuracy (mean \u00b1 std)": "0.9575 \u00b1 0.0013",
+      "CV error %": 4.252,
+      "CV macro-F1": 0.9571,
+      "Train loss (last epoch)": 0.1183,
+      "Val loss": 0.1412,
+      "Sec / fold": 11.2
+    },
+    {
+      "Model": "CNN",
+      "Learning rate": "0.01",
+      "Parameters": "220,234",
+      "CV accuracy (mean \u00b1 std)": "0.9705 \u00b1 0.0095",
+      "CV error %": 2.947,
+      "CV macro-F1": 0.9704,
+      "Train loss (last epoch)": 0.0693,
+      "Val loss": 0.1022,
+      "Sec / fold": 15.7
+    },
+    {
+      "Model": "CNN",
+      "Learning rate": "0.001",
+      "Parameters": "220,234",
+      "CV accuracy (mean \u00b1 std)": "0.9873 \u00b1 0.0009",
+      "CV error %": 1.27,
+      "CV macro-F1": 0.9872,
+      "Train loss (last epoch)": 0.0096,
+      "Val loss": 0.0509,
+      "Sec / fold": 13.4
+    },
+    {
+      "Model": "CNN",
+      "Learning rate": "0.0001",
+      "Parameters": "220,234",
+      "CV accuracy (mean \u00b1 std)": "0.9811 \u00b1 0.0028",
+      "CV error %": 1.893,
+      "CV macro-F1": 0.981,
+      "Train loss (last epoch)": 0.048,
+      "Val loss": 0.061,
+      "Sec / fold": 13.3
+    }
+  ],
+  "obj1_test": {
+    "MLP": {
+      "Parameters": "242,762",
+      "Learning rate": "0.001",
+      "Epochs": 10,
+      "CV accuracy": "0.9740 \u00b1 0.0030",
+      "Test accuracy": 0.9784,
+      "Test error %": 2.16,
+      "Test errors (of 10,000)": 216,
+      "Test macro-F1": 0.9782,
+      "Train time (s)": 18.9
+    },
+    "CNN": {
+      "Parameters": "220,234",
+      "Learning rate": "0.001",
+      "Epochs": 10,
+      "CV accuracy": "0.9873 \u00b1 0.0009",
+      "Test accuracy": 0.991,
+      "Test error %": 0.9,
+      "Test errors (of 10,000)": 90,
+      "Test macro-F1": 0.9909,
+      "Train time (s)": 23.6
+    }
+  },
+  "obj1_shift": {
+    "0": {
+      "MLP": 0.9783999919891357,
+      "CNN": 0.9909999966621399
+    },
+    "1": {
+      "MLP": 0.9613499641418457,
+      "CNN": 0.9857499748468399
+    },
+    "2": {
+      "MLP": 0.854899987578392,
+      "CNN": 0.9557499885559082
+    },
+    "3": {
+      "MLP": 0.6046499907970428,
+      "CNN": 0.8522749692201614
+    },
+    "4": {
+      "MLP": 0.3523249924182892,
+      "CNN": 0.6321999877691269
+    },
+    "5": {
+      "MLP": 0.1983499936759472,
+      "CNN": 0.4055499732494354
+    }
+  },
+  "obj2_cv": {
+    "L0 Small CNN": {
+      "Parameters": "220,234",
+      "CV accuracy (mean \u00b1 std)": "0.9902 \u00b1 0.0004",
+      "CV error %": 0.98,
+      "CV macro-F1": 0.9901,
+      "Train loss (last epoch)": 0.0014,
+      "Val loss": 0.0411,
+      "Sec / fold": 22.5
+    },
+    "L1 VGG wide+deep": {
+      "Parameters": "2,329,546",
+      "CV accuracy (mean \u00b1 std)": "0.9935 \u00b1 0.0003",
+      "CV error %": 0.648,
+      "CV macro-F1": 0.9935,
+      "Train loss (last epoch)": 0.0,
+      "Val loss": 0.0385,
+      "Sec / fold": 43.5
+    },
+    "L2 VGG 5x5 filters": {
+      "Parameters": "4,362,186",
+      "CV accuracy (mean \u00b1 std)": "0.9932 \u00b1 0.0006",
+      "CV error %": 0.682,
+      "CV macro-F1": 0.9931,
+      "Train loss (last epoch)": 0.0001,
+      "Val loss": 0.0415,
+      "Sec / fold": 57.5
+    },
+    "L3 VGG + BN + Dropout": {
+      "Parameters": "2,330,954",
+      "CV accuracy (mean \u00b1 std)": "0.9955 \u00b1 0.0003",
+      "CV error %": 0.447,
+      "CV macro-F1": 0.9955,
+      "Train loss (last epoch)": 0.0027,
+      "Val loss": 0.0175,
+      "Sec / fold": 49.0
+    },
+    "L4 L3 + augmentation": {
+      "Parameters": "2,330,954",
+      "CV accuracy (mean \u00b1 std)": "0.9961 \u00b1 0.0003",
+      "CV error %": 0.388,
+      "CV macro-F1": 0.9961,
+      "Train loss (last epoch)": 0.0119,
+      "Val loss": 0.0141,
+      "Sec / fold": 52.7
+    },
+    "L5 ResNet-14 + aug": {
+      "Parameters": "2,776,522",
+      "CV accuracy (mean \u00b1 std)": "0.9960 \u00b1 0.0003",
+      "CV error %": 0.4,
+      "CV macro-F1": 0.996,
+      "Train loss (last epoch)": 0.0063,
+      "Val loss": 0.0149,
+      "Sec / fold": 96.7
+    }
+  },
+  "obj2_per_fold": {
+    "L0 Small CNN": {
+      "Fold 1 acc": 0.9904999732971191,
+      "Fold 2 acc": 0.9903499484062195,
+      "Fold 3 acc": 0.9897499680519104
+    },
+    "L1 VGG wide+deep": {
+      "Fold 1 acc": 0.9937999844551086,
+      "Fold 2 acc": 0.9935999512672424,
+      "Fold 3 acc": 0.993149995803833
+    },
+    "L2 VGG 5x5 filters": {
+      "Fold 1 acc": 0.9935500025749207,
+      "Fold 2 acc": 0.9934499859809875,
+      "Fold 3 acc": 0.9925499558448792
+    },
+    "L3 VGG + BN + Dropout": {
+      "Fold 1 acc": 0.9958999752998352,
+      "Fold 2 acc": 0.995449960231781,
+      "Fold 3 acc": 0.9952499866485596
+    },
+    "L4 L3 + augmentation": {
+      "Fold 1 acc": 0.9958999752998352,
+      "Fold 2 acc": 0.9964499473571777,
+      "Fold 3 acc": 0.9959999918937683
+    },
+    "L5 ResNet-14 + aug": {
+      "Fold 1 acc": 0.9961999654769897,
+      "Fold 2 acc": 0.9960999488830566,
+      "Fold 3 acc": 0.9957000017166138
+    }
+  },
+  "best_variant": "L4 L3 + augmentation",
+  "final_test": {
+    "MLP (Obj 1)": {
+      "Test accuracy": 0.9783999919891357,
+      "Test error %": 2.160000801086426,
+      "Test errors (of 10,000)": 216.0,
+      "Test macro-F1": 0.9781956672668457
+    },
+    "Small CNN (Obj 1)": {
+      "Test accuracy": 0.9909999966621399,
+      "Test error %": 0.9000003337860107,
+      "Test errors (of 10,000)": 90.0,
+      "Test macro-F1": 0.9909416437149048
+    },
+    "L4 L3 + augmentation (all 60k)": {
+      "Test accuracy": 0.9968999624252319,
+      "Test error %": 0.31000375747680664,
+      "Test errors (of 10,000)": 31.0,
+      "Test macro-F1": 0.9969061017036438
+    },
+    "L4 L3 + augmentation - 3-fold ensemble": {
+      "Test accuracy": 0.9964999556541443,
+      "Test error %": 0.3500044345855713,
+      "Test errors (of 10,000)": 35.0,
+      "Test macro-F1": 0.9964818954467773
+    }
+  }
+}
